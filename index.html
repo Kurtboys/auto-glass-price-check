@@ -680,6 +680,12 @@ const $ = id => document.getElementById(id);
      ?src=anything on a link you control         -> for example "get-a-quote"
      none of these                               -> "direct"
    That label rides along on every event and in the text or email.
+
+   Which ad: put utm_content=<ad name> on the ad's link and it is added to the
+   Ref line, for example "Ref: meta-ads-cracked-glass-video". Nothing is set
+   up per ad on this page. In Meta, use utm_content={{ad.name}} in the ad's
+   URL parameters. In Google Ads, use utm_content={creative} in the tracking
+   template, or type a name per ad.
    --------------------------------------------------------------------- */
 const SOURCE = (() => {
   const q = new URLSearchParams(location.search);
@@ -695,6 +701,19 @@ const SOURCE = (() => {
   } catch (e) { /* storage unavailable: keep what the address gave us */ }
   return src || "direct";
 })();
+
+// The ad's name, taken from utm_content on the ad link. Empty when the link has none.
+const AD = (() => {
+  let ad = (new URLSearchParams(location.search).get("utm_content") || "")
+    .toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+  try {
+    if (ad) sessionStorage.setItem("pc_ad", ad);
+    else ad = sessionStorage.getItem("pc_ad") || "";
+  } catch (e) { /* storage unavailable: keep what the address gave us */ }
+  return ad;
+})();
+// What the team sees in the message: the source, plus the ad when the link named one.
+const REF = SOURCE + (AD ? "-" + AD : "");
 
 // Loads only the tags whose IDs are filled in, and only if the page doesn't already have them.
 (function loadTags() {
@@ -725,7 +744,7 @@ const SOURCE = (() => {
 
 // Sends one event to whichever tags are on the page. With no tags, it only fills dataLayer.
 function track(name, params) {
-  const data = Object.assign({ lead_source: SOURCE }, params || {});
+  const data = Object.assign({ lead_source: SOURCE }, AD ? { lead_ad: AD } : {}, params || {});
   window.dataLayer = window.dataLayer || [];
   window.dataLayer.push(Object.assign({ event: name }, data));
   if (typeof window.gtag === "function") window.gtag("event", name, data);
@@ -1085,7 +1104,7 @@ function updateContactLinks() {
   if (who) lines.unshift("Name: " + who);
   const link = shareUrl(c);
   lastSummary = "Hi" + (who ? ", this is " + who : "") + ". I'd like the All-Star price for my vehicle.\n\n" + lines.join("\n") +
-    (SOURCE !== "direct" ? "\nRef: " + SOURCE : "") + (link ? "\n\nMy results: " + link : "");
+    (REF !== "direct" ? "\nRef: " + REF : "") + (link ? "\n\nMy results: " + link : "");
   $("textBtn").href = "sms:" + CONFIG.phoneDial + "?&body=" + encodeURIComponent(lastSummary);
   $("emailBtn").href = "mailto:" + CONFIG.email +
     "?subject=" + encodeURIComponent("Price request: " + (who ? who + ", " : "") + v.year + " " + v.make + " " + v.model + ", " + s.label.toLowerCase()) +
